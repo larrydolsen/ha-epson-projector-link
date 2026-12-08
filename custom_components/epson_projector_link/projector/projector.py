@@ -1,24 +1,16 @@
 """TCP connection of Epson projector module."""
 
 import asyncio
-import binascii
-from collections import deque
 import inspect
 import logging
 
-import async_timeout
-from homeassistant.const import STATE_UNKNOWN
 
 from .const import AUTO_IRIS_MODE_CODE_MAP
 from .const import COLOR_MODE_CODE_MAP
-from .const import ESCVPNETNAME
-from .const import ESCVPNET_CONNECT_COMMAND
-from .const import IMEVENT
 from .const import IMEVENT_ALARM_BIT_MAP
 from .const import IMEVENT_STATUS_CODE_ABNORMAL
 from .const import IMEVENT_STATUS_CODE_TO_POWER_MAP
 from .const import IMEVENT_WARNING_BIT_MAP
-from .const import OFF
 from .const import ON
 from .const import POWER_CODE_MAP
 from .const import POWER_CONSUMPTION_MODE_CODE_MAP
@@ -34,17 +26,10 @@ from .const import PROPERTY_POWER_CONSUMPTION_MODE
 from .const import PROPERTY_SOURCE
 from .const import PROPERTY_SOURCE_LIST
 from .const import PROPERTY_VOLUME
-from .const import RESPONSE_ERROR
 from .const import SOURCE_CODE_MAP
-from .const import STATE_COOLDOWN
 from .const import STATE_OFF
 from .const import STATE_ON
-from .const import STATE_WARMUP
-from .const import STATUS_CODE_MAP
-from .const import STATUS_OK
 from .const import TCP_PORT
-from .const import TIMEOUT_CONNECT
-from .const import TIMEOUT_POWER_ON_OFF
 from .const import TIMEOUT_REQUEST
 from .exceptions import ProjectorErrorResponse
 from .event_session import EventSession, Rejected

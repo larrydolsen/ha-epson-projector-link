@@ -179,4 +179,15 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(await self.session.request('SNO?',require_on=True))
         self.assertNotIn('SNO?',self.sim.commands)
 
+    async def test_close_wakes_pending_waiters(self):
+        self.sim.omit_event = True
+        await self.session.request('PWR ON')
+        blocked = asyncio.create_task(self.session.request('POPLP 02'))
+        await asyncio.sleep(.005)
+        self.assertFalse(blocked.done())
+        await self.session.aclose()
+        with self.assertRaises(ConnectionError):
+            await asyncio.wait_for(blocked, .1)
+        self.assertNotIn('POPLP 02', self.sim.commands)
+
 if __name__=='__main__': unittest.main(verbosity=2)

@@ -233,8 +233,12 @@ class EventSession:
         self.start()
         async with asyncio.timeout(self.transition_timeout * 2 + self.timeout * 3):
             while True:
+                if self._closed:
+                    raise ConnectionError("Session closed")
                 await self._ready.wait()
                 async with self._lock:
+                    if self._closed:
+                        raise ConnectionError("Session closed")
                     if not self._ready.is_set() or self._writer is None or self._deadline is not None:
                         continue
                     if self._now() < self._settled:
@@ -267,6 +271,7 @@ class EventSession:
     def close(self):
         self._closed = True
         self._drop(self._writer, "Session closed")
+        self._ready.set()  # Wake blocked callers so unload fails them promptly.
         for task in (self._runner, self._listener):
             if task is not None:
                 task.cancel()

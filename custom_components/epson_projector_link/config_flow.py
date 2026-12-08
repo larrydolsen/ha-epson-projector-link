@@ -108,7 +108,6 @@ class EpsonProjectorLinkFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     """Config flow for epson_projector_link."""
 
     VERSION = 1
-    CONNECTION_CLASS = config_entries.CONN_CLASS_LOCAL_PUSH
 
     async def async_step_user(self, user_input=None):
         """Handle the initial step."""
@@ -116,7 +115,6 @@ class EpsonProjectorLinkFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             projector = create_projector(user_input)
             try:
-
                 # Abort if existing project with same serial number
                 serial_no = await _async_get_property(
                     projector, PROPERTY_SERIAL_NUMBER, errors
@@ -135,7 +133,6 @@ class EpsonProjectorLinkFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                             return self.async_create_entry(
                                 title=user_input.pop(CONF_NAME), data=user_input
                             )
-
             finally:
                 await projector.async_close()
 
@@ -174,7 +171,6 @@ class EpsonProjectorLinkOptionsFlowHandler(config_entries.OptionsFlow):
                     await _async_validate_additional_properties(
                         projector, user_input.get(CONF_POLL_PROPERTIES), errors
                     )
-
                 finally:
                     await projector.async_close()
 

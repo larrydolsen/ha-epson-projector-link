@@ -1,6 +1,5 @@
 """Support for Epson projector."""
 
-import asyncio
 from datetime import timedelta
 import logging
 
@@ -215,7 +214,7 @@ class EpsonProjectorMediaPlayer(MediaPlayerEntity, RestoreEntity):
         self._attr_extra_state_attributes = {
             PROPERTY_TO_ATTRIBUTE_NAME_MAP[PROPERTY_ERR]: None
         }
-        self._attr_should_poll = False  # We do our own polling based on config setting
+        self._attr_should_poll = False  # Power is event-driven.
         self._attr_source_list = None
         self._attr_state = None
         self._attr_supported_features = _get_supported_features(poll_properties)
@@ -274,9 +273,7 @@ class EpsonProjectorMediaPlayer(MediaPlayerEntity, RestoreEntity):
 
         if self._attr_state == STATE_ON:
             for prop in self._poll_properties:
-                # Avoid double pulling the source list
-                if prop != PROPERTY_SOURCE:
-                    self.hass.create_task(self.async_try_get_property(prop))
+                self.hass.create_task(self.async_try_get_property(prop))
 
     async def async_try_get_property(self, prop):
         try:
