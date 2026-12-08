@@ -15,8 +15,6 @@ from homeassistant.const import STATE_ON
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_platform
 import homeassistant.helpers.config_validation as cv
-from homeassistant.helpers.entity_registry import async_get as async_get_entity_registry
-from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.restore_state import RestoreEntity
 import voluptuous as vol
@@ -24,7 +22,6 @@ import voluptuous as vol
 from .const import CONF_POLL_PROPERTIES
 from .const import CONF_PROPERTIES_SCAN_INTERVAL
 from .const import DOMAIN
-from .const import POWER_TIMEOUT_RETRY_INTERVAL
 from .const import PROPERTY_TO_ATTRIBUTE_NAME_MAP
 from .const import SERVICE_LOAD_LENS_MEMORY
 from .const import SERVICE_LOAD_PICTURE_MEMORY
@@ -85,7 +82,7 @@ async def async_setup_entry(
         scan_interval_power=scan_interval_power,
         scan_interval_properties=scan_interval_properties,
     )
-    async_add_entities([projector_entity], True)
+    async_add_entities([projector_entity], False)
 
     _setup_services()
 
@@ -163,19 +160,6 @@ def _to_time_delta_seconds(scan_interval):
     )
 
 
-async def async_unload_entry(hass: HomeAssistant, config_entry: ConfigEntry):
-    """Unload Epson Projector Home Cinema entry."""
-    _LOGGER.debug("async_unload_entry: entry_id=%s", config_entry.entry_id)
-    registry = async_get_entity_registry(hass)
-    entity_id = registry.async_get_entity_id(
-        MEDIA_PLAYER_PLATFORM, DOMAIN, config_entry.entry_id
-    )
-    projector_entity = registry.async_get(entity_id)
-    projector_entity.unload()
-
-    return True
-
-
 PROPERTY_TO_FEATURE_MAP = {
     PROPERTY_SOURCE: MediaPlayerEntityFeature.SELECT_SOURCE,
     PROPERTY_VOLUME: MediaPlayerEntityFeature.VOLUME_SET,
@@ -240,15 +224,7 @@ class EpsonProjectorMediaPlayer(MediaPlayerEntity, RestoreEntity):
         projector.set_callback(self._callback)
 
         unregister_callbacks = []
-        if scan_interval_power is not None:
-            unregister_callbacks.append(
-                async_track_time_interval(
-                    hass,
-                    self._async_get_power_callback,
-                    scan_interval_power,
-                )
-            )
-
+        # Power state is delivered by the managed push session.
         if scan_interval_properties is not None and len(poll_properties) > 0:
             unregister_callbacks.append(
                 async_track_time_interval(
@@ -274,32 +250,19 @@ class EpsonProjectorMediaPlayer(MediaPlayerEntity, RestoreEntity):
                     self._attr_extra_state_attributes[attribute] = value
             self.async_write_ha_state()
 
-    def unload(self):
-        """Unload projector entity."""
+        self._projector.start()
+
+    async def async_will_remove_from_hass(self):
+        """Stop the push session and optional property timers on unload."""
         for callback in self._unregister_callbacks:
             callback()
         self._unregister_callbacks.clear()
+        await self._projector.async_close()
+        await super().async_will_remove_from_hass()
 
     async def async_update(self):
-        """Update state."""
-        _LOGGER.debug("async_update: unique_id=%s", self._config_entry.unique_id)
-        await self.async_get_power()
-
-    async def _async_get_power_callback(self, now=None):
-        return await self.async_get_power()
-
-    async def async_get_power(self):
-        try:
-            self._attr_state = await self._projector.get_property(PROPERTY_POWER)
-            return self._attr_state
-        except asyncio.TimeoutError:
-            async_call_later(
-                self.hass, POWER_TIMEOUT_RETRY_INTERVAL, self._async_get_power_callback
-            )
-        except Exception as err:
-            _LOGGER.debug("async_get_power: Error getting power error=%s", err)
-            self._attr_available = False
-            raise
+        """Explicit refresh only; never scheduled as routine power polling."""
+        await self._projector.get_property(PROPERTY_POWER)
 
     def _update_additional_attributes_callback(self, now):
         return self.update_additional_attributes()
@@ -317,7 +280,7 @@ class EpsonProjectorMediaPlayer(MediaPlayerEntity, RestoreEntity):
 
     async def async_try_get_property(self, prop):
         try:
-            return await self._projector.get_property(prop)
+            return await self._projector.get_property(prop, require_on=True)
         except Exception as err:
             _LOGGER.warning(
                 "async_try_get_property: unique_id=%s: Error getting property=%s. Projector may not support it: %s",
@@ -468,7 +431,7 @@ class EpsonProjectorMediaPlayer(MediaPlayerEntity, RestoreEntity):
         prev_state = self._attr_state
         prev_available = self._attr_available
         self._attr_state = value
-        self._attr_available = True
+        self._attr_available = value is not None and value != "unknown"
         _LOGGER.debug(
             "_update_power: unique_id=%s: value=%s, available=%s",
             self._config_entry.unique_id,

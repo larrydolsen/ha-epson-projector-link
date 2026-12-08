@@ -115,25 +115,29 @@ class EpsonProjectorLinkFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         errors = {}
         if user_input is not None:
             projector = create_projector(user_input)
+            try:
 
-            # Abort if existing project with same serial number
-            serial_no = await _async_get_property(
-                projector, PROPERTY_SERIAL_NUMBER, errors
-            )
-            if len(errors) == 0:
-                await self.async_set_unique_id(serial_no)
-                self._abort_if_unique_id_configured()
-
+                # Abort if existing project with same serial number
+                serial_no = await _async_get_property(
+                    projector, PROPERTY_SERIAL_NUMBER, errors
+                )
                 if len(errors) == 0:
-                    # Validate additional properties
-                    await _async_validate_additional_properties(
-                        projector, user_input.get(CONF_POLL_PROPERTIES), errors
-                    )
+                    await self.async_set_unique_id(serial_no)
+                    self._abort_if_unique_id_configured()
 
                     if len(errors) == 0:
-                        return self.async_create_entry(
-                            title=user_input.pop(CONF_NAME), data=user_input
+                        # Validate additional properties
+                        await _async_validate_additional_properties(
+                            projector, user_input.get(CONF_POLL_PROPERTIES), errors
                         )
+
+                        if len(errors) == 0:
+                            return self.async_create_entry(
+                                title=user_input.pop(CONF_NAME), data=user_input
+                            )
+
+            finally:
+                await projector.async_close()
 
         return self.async_show_form(
             step_id="user",
@@ -166,9 +170,13 @@ class EpsonProjectorLinkOptionsFlowHandler(config_entries.OptionsFlow):
             new_properties = self._data.get(CONF_POLL_PROPERTIES)
             if new_properties != old_properties:
                 projector = create_projector(self._data)
-                await _async_validate_additional_properties(
-                    projector, user_input.get(CONF_POLL_PROPERTIES), errors
-                )
+                try:
+                    await _async_validate_additional_properties(
+                        projector, user_input.get(CONF_POLL_PROPERTIES), errors
+                    )
+
+                finally:
+                    await projector.async_close()
 
             if len(errors) == 0:
                 return self.async_create_entry(title="", data=self._data)
