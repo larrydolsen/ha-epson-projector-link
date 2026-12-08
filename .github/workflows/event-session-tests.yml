@@ -1,0 +1,27 @@
+name: Event-driven transport tests
+
+on:
+  push:
+    branches: [event-driven-power]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  transport:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ['3.11', '3.13', '3.14']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Compile component
+        run: python -m compileall -q custom_components/epson_projector_link
+      - name: Run simulated-projector tests
+        env:
+          PYTHONPATH: custom_components/epson_projector_link/projector
+        run: python -m unittest discover -s tests -v
