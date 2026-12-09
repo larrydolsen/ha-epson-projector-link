@@ -1,0 +1,28 @@
+name: Publish validated event-driven candidate
+
+on:
+  push:
+    branches: [event-driven-power]
+    paths: [.github/workflows/publish-event-candidate.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    if: github.repository == 'larrydolsen/ha-epson-projector-link'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      CANDIDATE_SHA: cb7a5b53e8ff7f2ffb34bfdc0b658841ca612d62
+      CANDIDATE_TAG: v1.2.3-eventdev.1
+    steps:
+      - name: Publish the exact previously validated commit as a prerelease
+        run: |
+          set -euo pipefail
+          if gh release view "$CANDIDATE_TAG" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to change it."
+            exit 1
+          fi
+          gh release create "$CANDIDATE_TAG" --target "$CANDIDATE_SHA" --prerelease --title "Event-driven power candidate 1" --notes "Experimental hardware-validation candidate. Transport tests and component compilation passed on Python 3.11, 3.13, and 3.14. Home Assistant runtime and LS11000 hardware validation remain outstanding. Based on upstream v1.2.3."
