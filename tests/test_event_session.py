@@ -79,6 +79,8 @@ class Simulator:
                     self.tasks.add(t); t.add_done_callback(self.tasks.discard)
                     if self.drop_on_power:
                         return
+                elif command == 'ZOOM?':
+                    writer.write(b'ZOOM=0742\r:')
                 elif command == 'SNO?':
                     # An event interleaved before the response must not steal it.
                     await self.event(3 if self.state == '01' else 1)
@@ -178,6 +180,15 @@ class Tests(unittest.IsolatedAsyncioTestCase):
     async def test_optional_properties_not_queried_in_standby(self):
         self.assertIsNone(await self.session.request('SNO?',require_on=True))
         self.assertNotIn('SNO?',self.sim.commands)
+
+    async def test_zoom_query_only_while_on(self):
+        self.assertIsNone(await self.session.request('ZOOM?', require_on=True))
+        self.assertNotIn('ZOOM?', self.sim.commands)
+        await self.sim.change('01')
+        await self.wait(lambda: self.session.state == 'on')
+        self.assertEqual(await self.session.request('ZOOM?', require_on=True), '0742')
+        self.assertEqual(await self.session.request('ZOOM?', require_on=True), '0742')
+        self.assertEqual(self.sim.commands, ['PWR?', 'ZOOM?', 'ZOOM?'])
 
     async def test_close_wakes_pending_waiters(self):
         self.sim.omit_event = True

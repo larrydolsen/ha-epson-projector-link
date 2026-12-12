@@ -36,6 +36,7 @@ PROPERTY_TO_ATTRIBUTE_NAME_MAP = {
 
 STATE_ERROR = "error"
 
+SERVICE_GET_ZOOM_POSITION = "get_zoom_position"
 SERVICE_LOAD_LENS_MEMORY = "load_lens_memory"
 SERVICE_LOAD_PICTURE_MEMORY = "load_picture_memory"
 SERVICE_SELECT_AUTO_IRIS_MODE = "select_auto_iris_mode"

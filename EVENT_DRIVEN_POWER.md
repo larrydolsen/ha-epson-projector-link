@@ -26,3 +26,7 @@ Nine transport tests passed in a local loopback simulation. The complete Home As
 ## Deployment
 
 Keep theater automations disabled during commissioning. Back up the original component and the Home Assistant configuration, retain the v1.2.3 rollback path, and do not delete the existing config entry. Restart Home Assistant after changing integration files; verify the installed candidate version and state synchronization before enabling the theater controller. Do not merge or submit upstream until compatibility and hardware tests are complete.
+
+## On-demand zoom readback (candidate 2)
+
+`epson_projector_link.get_zoom_position` requires an action response and a target media player. The response is keyed by entity ID, with a `zoom` field containing the raw `ZOOM?` reply. The action uses the existing serialized session and sends no zoom query in standby. It neither moves the lens nor adds polling. Raw encoding and repeatability must be confirmed on the LS11000 before numeric conversion or automatic lens recall is enabled. The simulated transport test covers the returned wire value and standby suppression.

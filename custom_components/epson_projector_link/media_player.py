@@ -11,7 +11,8 @@ from homeassistant.components.media_player.const import MediaPlayerEntityFeature
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_SCAN_INTERVAL
 from homeassistant.const import STATE_ON
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, SupportsResponse
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_platform
 import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers.event import async_track_time_interval
@@ -22,6 +23,7 @@ from .const import CONF_POLL_PROPERTIES
 from .const import CONF_PROPERTIES_SCAN_INTERVAL
 from .const import DOMAIN
 from .const import PROPERTY_TO_ATTRIBUTE_NAME_MAP
+from .const import SERVICE_GET_ZOOM_POSITION
 from .const import SERVICE_LOAD_LENS_MEMORY
 from .const import SERVICE_LOAD_PICTURE_MEMORY
 from .const import SERVICE_SELECT_AUTO_IRIS_MODE
@@ -88,6 +90,12 @@ async def async_setup_entry(
 
 def _setup_services():
     platform = entity_platform.async_get_current_platform()
+    platform.async_register_entity_service(
+        SERVICE_GET_ZOOM_POSITION,
+        {},
+        SERVICE_GET_ZOOM_POSITION,
+        supports_response=SupportsResponse.ONLY,
+    )
     platform.async_register_entity_service(
         SERVICE_LOAD_LENS_MEMORY,
         {
@@ -360,6 +368,14 @@ class EpsonProjectorMediaPlayer(MediaPlayerEntity, RestoreEntity):
     # Custom Services
     #
 
+    async def get_zoom_position(self):
+        """Read the optical zoom position without changing the lens or power."""
+        raw = await self._projector.get_property("ZOOM", require_on=True)
+        if not isinstance(raw, str) or not raw.strip():
+            raise HomeAssistantError("Zoom position unavailable; projector must be on")
+        # Preserve the exact wire value until its encoding is verified on hardware.
+        return {"zoom": raw}
+
     async def load_lens_memory(self, lens_memory_id):
         await self._projector.send_command(
             COMMAND_LOAD_LENS_MEMORY, _to_hex(lens_memory_id)
@@ -395,6 +411,8 @@ class EpsonProjectorMediaPlayer(MediaPlayerEntity, RestoreEntity):
         await self._projector.send_command(command)
 
     def _callback(self, prop, value):
+        if prop == "ZOOM":
+            return  # On-demand response only; never cache or publish as an attribute.
         if prop == PROPERTY_POWER:
             return self._update_power(value)
         if prop == PROPERTY_SOURCE_LIST:

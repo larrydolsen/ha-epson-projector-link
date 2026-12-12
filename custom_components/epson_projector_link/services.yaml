@@ -1,3 +1,11 @@
+get_zoom_position:
+  name: Get Zoom Position
+  description: Read the current optical zoom position while powered on, without moving the lens. Returns the raw ESC/VP21 value.
+  target:
+    entity:
+      integration: epson_projector_link
+      domain: media_player
+
 load_lens_memory:
   name: Load Lens Memory
   description: Load a previously saved lens memory on the Epson projector
