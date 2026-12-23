@@ -37,7 +37,17 @@
           "poll_properties": "Additional properties to poll",
           "poll_properties_scan_interval": "Scan interval in seconds for additional properties"
         }
+      },
+      "reconfigure": {
+        "title": "Change projector network address",
+        "description": "Enter the new network address for this projector. Its serial number will be verified before the address is changed.",
+        "data": {
+          "host": "Host"
+        }
       }
+    },
+    "abort": {
+      "unique_id_mismatch": "The device at this address is not the configured projector."
     }
   },
   "options": {
