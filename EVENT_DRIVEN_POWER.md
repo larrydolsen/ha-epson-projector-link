@@ -30,3 +30,7 @@ Keep theater automations disabled during commissioning. Back up the original com
 ## On-demand zoom readback (candidate 2)
 
 `epson_projector_link.get_zoom_position` requires an action response and a target media player. The response is keyed by entity ID, with a `zoom` field containing the raw `ZOOM?` reply. The action uses the existing serialized session and sends no zoom query in standby. It neither moves the lens nor adds polling. Raw encoding and repeatability must be confirmed on the LS11000 before numeric conversion or automatic lens recall is enabled. The simulated transport test covers the returned wire value and standby suppression.
+
+## Host reconfiguration (candidate 3)
+
+The Reconfigure action changes only the existing entry's host after reading the serial number at the proposed new address and matching it to the existing unique ID. The temporary session is closed before the entry reloads, and validation never sends power or lens commands. Only actual polling options may be copied into entry data; a stale host in legacy options cannot overwrite a reconfigured address.
