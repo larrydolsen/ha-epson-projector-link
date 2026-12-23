@@ -142,6 +142,49 @@ class EpsonProjectorLinkFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
+    async def async_step_reconfigure(self, user_input=None):
+        """Change the host without replacing the existing projector entry."""
+        entry = self._get_reconfigure_entry()
+        errors = {}
+        if user_input is not None:
+            host = user_input[CONF_HOST].strip()
+            if not host:
+                errors["base"] = "cannot_connect"
+            elif host == entry.data[CONF_HOST]:
+                return self.async_update_and_abort(entry)
+            else:
+                projector = create_projector({**entry.data, CONF_HOST: host})
+                try:
+                    serial_no = await asyncio.wait_for(
+                        projector.get_property(PROPERTY_SERIAL_NUMBER), timeout=20
+                    )
+                except asyncio.TimeoutError:
+                    errors["base"] = "cannot_find_projector"
+                except Exception:
+                    _LOGGER.exception("Unable to verify projector at new host")
+                    errors["base"] = "cannot_connect"
+                finally:
+                    await projector.async_close()
+
+                if not errors:
+                    if not isinstance(serial_no, str) or not serial_no.strip():
+                        errors["base"] = "cannot_find_projector"
+                    else:
+                        await self.async_set_unique_id(serial_no)
+                        self._abort_if_unique_id_mismatch()
+                        # The update listener handles the reload.
+                        return self.async_update_and_abort(
+                            entry, data_updates={CONF_HOST: host}
+                        )
+
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=vol.Schema({
+                vol.Required(CONF_HOST, default=entry.data[CONF_HOST]): str
+            }),
+            errors=errors,
+        )
+
     @staticmethod
     @callback
     def async_get_options_flow(config_entry):
