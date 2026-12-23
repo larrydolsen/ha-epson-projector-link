@@ -5,10 +5,10 @@ import logging
 
 from homeassistant.components.media_player import DOMAIN as MEDIA_PLAYER_PLATFORM
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_HOST
+from homeassistant.const import CONF_HOST, CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN
+from .const import CONF_POLL_PROPERTIES, CONF_PROPERTIES_SCAN_INTERVAL, DOMAIN
 from .projector import Projector
 
 PLATFORMS = [MEDIA_PLAYER_PLATFORM]
@@ -36,20 +36,19 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
 
 
 async def update_listener(hass: HomeAssistant, config_entry: ConfigEntry) -> None:
-    """Update options."""
-    if config_entry.data == config_entry.options:
-        _LOGGER.debug(
-            "update_listener: No changes in options for %s", config_entry.entry_id
-        )
+    """Apply polling options without overwriting host data, then reload."""
+    # Older versions copied the whole data mapping to options. Only these
+    # three keys are actual options; a stale host must never replace data.
+    data = dict(config_entry.data)
+    for key in (CONF_SCAN_INTERVAL, CONF_PROPERTIES_SCAN_INTERVAL, CONF_POLL_PROPERTIES):
+        if key in config_entry.options:
+            data[key] = config_entry.options[key]
+
+    if data != config_entry.data:
+        # Updating data fires this listener again, when the mappings agree.
+        hass.config_entries.async_update_entry(entry=config_entry, data=data)
         return
 
-    _LOGGER.debug(
-        "update_listener: Updating options and reloading %s", config_entry.entry_id
-    )
-    hass.config_entries.async_update_entry(
-        entry=config_entry,
-        data=config_entry.options.copy(),
-    )
     await hass.config_entries.async_reload(config_entry.entry_id)
 
 
